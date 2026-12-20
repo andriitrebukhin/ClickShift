@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import ClickShift
@@ -53,20 +54,64 @@ import Testing
 
     @Test func savedKeyOverridesDefault() {
         withIsolatedDefaults {
-            MappingStore.set(.named("Space"), for: .a)
+            MappingStore.set(KeyBinding(key: .named("Space")), for: .a)
             #expect(MappingStore.get(.a).name == "Space")
-            #expect(MappingStore.get(.b) == ControllerButton.b.defaultKey)
+            #expect(MappingStore.get(.b) == KeyBinding(key: ControllerButton.b.defaultKey))
         }
     }
 
     @Test func resetRestoresDefaults() {
         withIsolatedDefaults {
-            MappingStore.set(.named("Space"), for: .plus)
-            MappingStore.set(.none, for: .minus)
+            MappingStore.set(KeyBinding(modifiers: [.command], key: .named("Space")), for: .plus)
+            MappingStore.set(KeyBinding(), for: .minus)
             MappingStore.reset()
             for button in ControllerButton.allCases {
-                #expect(MappingStore.get(button) == button.defaultKey)
+                #expect(MappingStore.get(button) == KeyBinding(key: button.defaultKey))
             }
         }
+    }
+
+    @Test func modifierOnlyBindingIsSaved() {
+        withIsolatedDefaults {
+            MappingStore.set(KeyBinding(modifiers: [.rightCommand]), for: .y)
+            let saved = MappingStore.get(.y)
+            #expect(saved.modifiers == [.rightCommand])
+            #expect(saved.key.isNone)
+            #expect(!saved.isNone)
+            #expect(saved.name == "R⌘")
+        }
+    }
+
+    @Test func comboBindingIsSaved() {
+        withIsolatedDefaults {
+            MappingStore.set(KeyBinding(modifiers: [.command, .shift], key: .named("K")), for: .a)
+            #expect(MappingStore.get(.a).name == "⇧⌘K")
+        }
+    }
+
+    @Test func oldSettingsWithoutModifiersStillLoad() {
+        withIsolatedDefaults {
+            MappingStore.defaults.set("Space", forKey: "btn.a.key")
+            #expect(MappingStore.get(.a) == KeyBinding(key: .named("Space")))
+        }
+    }
+}
+
+@Suite struct ModifierFlags {
+    @Test func sidesSetDistinctDeviceBits() {
+        let left = Modifier.command.flags, right = Modifier.rightCommand.flags
+        #expect(left.contains(.maskCommand) && right.contains(.maskCommand))
+        #expect(left != right)
+    }
+
+    @Test func combinedFlags() {
+        let f = Modifier.flags([.control, .option, .shift, .command, .fn])
+        for mask: CGEventFlags in [.maskControl, .maskAlternate, .maskShift, .maskCommand, .maskSecondaryFn] {
+            #expect(f.contains(mask))
+        }
+    }
+
+    @Test func modifierCodesAreUnique() {
+        #expect(Set(Modifier.allCases.map(\.code)).count == Modifier.allCases.count)
     }
 }

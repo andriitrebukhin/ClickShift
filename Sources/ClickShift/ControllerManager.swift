@@ -13,7 +13,8 @@ final class Controller: Identifiable {
     var battery: Int?
     var pressed = Set<ControllerButton>()
     var unknownBits: UInt64 = 0
-    var pressedAt: [ControllerButton: Date] = [:]
+    /// Bindings sent for held buttons, kept so a mapping change mid-press still releases what was pressed.
+    var held: [ControllerButton: (at: Date, binding: KeyBinding)] = [:]
     var repeatTimer: Timer?
     var disconnects = 0
     var connectedAt: Date?
@@ -58,9 +59,9 @@ final class ControllerManager: NSObject, ObservableObject {
 
     // MARK: Mapping
 
-    func key(for b: ControllerButton) -> KeyChoice { MappingStore.get(b) }
+    func binding(for b: ControllerButton) -> KeyBinding { MappingStore.get(b) }
 
-    func setKey(_ k: KeyChoice, for b: ControllerButton) {
+    func setBinding(_ k: KeyBinding, for b: ControllerButton) {
         objectWillChange.send()
         MappingStore.set(k, for: b)
     }
@@ -124,35 +125,39 @@ final class ControllerManager: NSObject, ObservableObject {
         append(buttons.isEmpty ? "released" : buttons.map(\.title).sorted().joined(separator: " + "))
 
         accessibilityGranted = KeyEmitter.isTrusted
+        // Release even when disabled, so a held key or modifier can never get stuck.
+        for b in released { keyUp(b, on: c) }
         guard enabled else { return }
 
-        for b in released { keyUp(b, on: c) }
         for b in newlyPressed {
-            let k = key(for: b)
+            let k = binding(for: b)
             guard !k.isNone else { continue }
-            c.pressedAt[b] = Date()
-            KeyEmitter.post(k.code, down: true)
+            c.held[b] = (Date(), k)
+            KeyEmitter.press(k)
+            append(accessibilityGranted
+                   ? "→ \(k.name)\(k.key.isNone ? " (held)" : "")"
+                   : "→ \(k.name) NOT sent: Accessibility permission missing")
         }
 
+        // Only regular keys repeat; modifiers simply stay down while the button is held.
         c.repeatTimer?.invalidate()
         c.repeatTimer = nil
-        guard buttons.contains(where: { !key(for: $0).isNone }) else { return }
+        guard c.held.values.contains(where: { !$0.binding.key.isNone }) else { return }
         c.repeatTimer = Timer.scheduledTimer(withTimeInterval: repeatDelay, repeats: true) { [weak self, weak c] _ in
             guard let self, let c, self.enabled else { return }
-            for b in c.pressed where !self.key(for: b).isNone {
-                KeyEmitter.post(self.key(for: b).code, down: true, autorepeat: true)
+            for (_, h) in c.held where !h.binding.key.isNone {
+                KeyEmitter.post(h.binding.key.code, down: true, autorepeat: true)
             }
         }
     }
 
     private func keyUp(_ b: ControllerButton, on c: Controller) {
-        guard let pressedAt = c.pressedAt.removeValue(forKey: b) else { return }
-        let code = key(for: b).code
-        let wait = minPress - Date().timeIntervalSince(pressedAt)
+        guard let h = c.held.removeValue(forKey: b) else { return }
+        let wait = minPress - Date().timeIntervalSince(h.at)
         if wait > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { KeyEmitter.post(code, down: false) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { KeyEmitter.release(h.binding) }
         } else {
-            KeyEmitter.post(code, down: false)
+            KeyEmitter.release(h.binding)
         }
     }
 
