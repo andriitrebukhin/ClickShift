@@ -146,7 +146,7 @@ final class ControllerManager: NSObject, ObservableObject {
         c.repeatTimer = Timer.scheduledTimer(withTimeInterval: repeatDelay, repeats: true) { [weak self, weak c] _ in
             guard let self, let c, self.enabled else { return }
             for (_, h) in c.held where !h.binding.key.isNone {
-                KeyEmitter.post(h.binding.key.code, down: true, autorepeat: true)
+                KeyEmitter.postKey(of: h.binding, down: true, autorepeat: true)
             }
         }
     }

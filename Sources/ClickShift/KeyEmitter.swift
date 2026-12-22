@@ -120,17 +120,28 @@ enum KeyEmitter {
     }
 
     private static let source = CGEventSource(stateID: .hidSystemState)
+    /// Never posted from, so its events carry a key's built-in flags and no modifier that is, or just was, held.
+    private static let cleanSource = CGEventSource(stateID: .privateState)
 
     /// How many held bindings currently use each modifier; two buttons sharing ⌘ keep it down until both let go.
     private static var held: [Modifier: Int] = [:]
     private static var heldFlags: CGEventFlags { Modifier.flags(held.keys) }
 
+    /// Flags for a binding's key event: the ones macOS gives the key itself (arrows have numeric pad + fn,
+    /// Page Up/Down have fn) plus the binding's own modifiers. Modifiers held by other buttons are left out,
+    /// so shifting with K still sends a plain K while another button holds ⌘ for push-to-talk.
+    static func keyFlags(for b: KeyBinding) -> CGEventFlags {
+        let builtIn = CGEvent(keyboardEventSource: cleanSource, virtualKey: b.key.code, keyDown: true)?.flags ?? []
+        return [builtIn, .maskNonCoalesced, Modifier.flags(b.modifiers)]
+    }
+
+    /// Posts a binding's regular key, if it has one.
     /// `autorepeat` marks repeated key-downs the way a held physical key does.
-    /// The event carries every modifier ClickShift is holding, so ⌘ + K arrives as ⌘K.
-    static func post(_ code: CGKeyCode, down: Bool, autorepeat: Bool = false) {
-        guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return }
+    static func postKey(of b: KeyBinding, down: Bool, autorepeat: Bool = false) {
+        guard !b.key.isNone,
+              let e = CGEvent(keyboardEventSource: source, virtualKey: b.key.code, keyDown: down) else { return }
         if autorepeat { e.setIntegerValueField(.keyboardEventAutorepeat, value: 1) }
-        e.flags = heldFlags
+        e.flags = keyFlags(for: b)
         e.post(tap: .cghidEventTap)
     }
 
@@ -154,12 +165,12 @@ enum KeyEmitter {
     /// Presses a whole binding: modifiers first, then the key.
     static func press(_ b: KeyBinding) {
         for m in b.orderedModifiers { post(m, down: true) }
-        if !b.key.isNone { post(b.key.code, down: true) }
+        postKey(of: b, down: true)
     }
 
     /// Releases a binding in reverse order: key first, then modifiers.
     static func release(_ b: KeyBinding) {
-        if !b.key.isNone { post(b.key.code, down: false) }
+        postKey(of: b, down: false)
         for m in b.orderedModifiers.reversed() { post(m, down: false) }
     }
 }

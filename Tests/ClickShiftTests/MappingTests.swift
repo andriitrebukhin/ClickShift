@@ -111,6 +111,25 @@ import Testing
         }
     }
 
+    @Test func arrowAndPageKeysKeepTheirBuiltInFlags() {
+        for name in ["←", "→", "↑", "↓"] {
+            let f = KeyEmitter.keyFlags(for: KeyBinding(key: .named(name)))
+            #expect(f.contains([.maskNumericPad, .maskSecondaryFn]))
+        }
+        for name in ["Page Up", "Page Down"] {
+            #expect(KeyEmitter.keyFlags(for: KeyBinding(key: .named(name))).contains(.maskSecondaryFn))
+        }
+        let combo = KeyEmitter.keyFlags(for: KeyBinding(modifiers: [.command], key: .named("←")))
+        #expect(combo.contains([.maskNumericPad, .maskSecondaryFn, .maskCommand]))
+    }
+
+    @Test func keyCarriesOnlyItsOwnModifiers() {
+        let all = Modifier.flags(Modifier.allCases)
+        #expect(KeyEmitter.keyFlags(for: KeyBinding(key: .named("K"))).isDisjoint(with: all))
+        let combo = KeyEmitter.keyFlags(for: KeyBinding(modifiers: [.command, .shift], key: .named("K")))
+        #expect(combo.intersection(all) == Modifier.flags([.command, .shift]))
+    }
+
     @Test func modifierCodesAreUnique() {
         #expect(Set(Modifier.allCases.map(\.code)).count == Modifier.allCases.count)
     }
