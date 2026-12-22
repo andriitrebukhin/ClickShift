@@ -24,6 +24,7 @@ ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its 
 
 - **Native and light:** Swift, SwiftUI and CoreBluetooth. Lives in the menu bar.
 - **Per-button key mapping:** buttons behave like keyboard keys. The key goes down when you press and up when you let go. If you keep holding, it repeats every 350 ms.
+- **Modifiers and hold-to-talk:** add ⌘ ⌥ ⌃ ⇧ fn (left or right side) to any button, for combos like ⇧⌘K, or with no key to hold just the modifier for as long as you hold the button, e.g. push-to-talk.
 - **See which button is which:** the matching row lights up while you press a button.
 - **Reconnects on its own:** if the controller drops, ClickShift reconnects to it as soon as it's back in range.
 - **Battery level** for each controller.
