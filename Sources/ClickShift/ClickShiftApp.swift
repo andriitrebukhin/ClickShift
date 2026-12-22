@@ -134,7 +134,7 @@ struct ContentView: View {
             }
         }
         .padding()
-        .frame(width: 320)
+        .frame(width: 380)
         .onAppear { manager.accessibilityGranted = KeyEmitter.isTrusted }
     }
 }
@@ -155,14 +155,15 @@ struct ButtonSection: Identifiable {
     }
 }
 
-/// Compact "label  [key ▾]" cell; highlighted while the physical button is held.
+/// Compact "label  [mods ▾] [key ▾]" cell; highlighted while the physical button is held.
 struct ButtonCell: View {
     @ObservedObject var manager: ControllerManager
     let button: ControllerButton
 
     var body: some View {
         let isPressed = manager.pressedButtons.contains(button)
-        HStack(spacing: 6) {
+        let binding = manager.binding(for: button)
+        HStack(spacing: 4) {
             Text(button.shortTitle)
                 .fontWeight(isPressed ? .bold : .regular)
                 .foregroundStyle(isPressed ? Color.accentColor : .primary)
@@ -174,16 +175,45 @@ struct ButtonCell: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
+                Menu {
+                    ForEach(Modifier.displayOrder) { m in
+                        Toggle(m.title, isOn: Binding(
+                            get: { binding.modifiers.contains(m) },
+                            set: { on in
+                                var b = manager.binding(for: button)
+                                if on { b.modifiers.insert(m) } else { b.modifiers.remove(m) }
+                                manager.setBinding(b, for: button)
+                            }
+                        ))
+                    }
+                    Divider()
+                    Button("No modifiers") {
+                        var b = manager.binding(for: button)
+                        b.modifiers = []
+                        manager.setBinding(b, for: button)
+                    }
+                    .disabled(binding.modifiers.isEmpty)
+                } label: {
+                    Text(binding.modifiers.isEmpty ? "mod" : binding.modifierSymbols)
+                        .foregroundStyle(binding.modifiers.isEmpty ? .secondary : .primary)
+                }
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Modifiers held while this button is held. Pick none for the key to make it a hold-only button (e.g. push-to-talk).")
                 Picker("", selection: Binding(
-                    get: { manager.key(for: button) },
-                    set: { manager.setKey($0, for: button) }
+                    get: { binding.key },
+                    set: {
+                        var b = manager.binding(for: button)
+                        b.key = $0
+                        manager.setBinding(b, for: button)
+                    }
                 )) {
                     ForEach(KeyChoice.all) { Text($0.name).tag($0) }
                 }
                 .labelsHidden()
-                .controlSize(.small)
             }
         }
+        .controlSize(.small)
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
         .background(RoundedRectangle(cornerRadius: 5).fill(isPressed ? Color.accentColor.opacity(0.15) : .clear))
