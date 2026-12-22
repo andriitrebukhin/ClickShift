@@ -15,6 +15,7 @@ final class Controller: Identifiable {
     var unknownBits: UInt64 = 0
     var pressedAt: [ControllerButton: Date] = [:]
     var repeatTimer: Timer?
+    var keepAliveTimer: Timer?
     var disconnects = 0
     var connectedAt: Date?
     var loggedVendorMessage = false
@@ -35,6 +36,18 @@ final class ControllerManager: NSObject, ObservableObject {
     @Published var enabled = UserDefaults.standard.object(forKey: "enabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(enabled, forKey: "enabled") }
     }
+    /// Where button presses go: key presses to the app in focus, or OpenBikeControl over the local network.
+    @Published var output = OutputMode(rawValue: UserDefaults.standard.string(forKey: "output") ?? "") ?? .keyboard {
+        didSet {
+            guard output != oldValue else { return }
+            UserDefaults.standard.set(output.rawValue, forKey: "output")
+            known.values.forEach { releaseAll($0, mode: oldValue) }
+            applyOutput()
+        }
+    }
+    /// Number of trainer apps connected over OpenBikeControl.
+    @Published private(set) var networkClients = 0
+
     /// Buttons currently held on any controller (used to highlight rows in the UI).
     @Published private(set) var pressedButtons = Set<ControllerButton>()
     /// Last controller kind seen, so the mapping UI shows the right buttons while disconnected.
@@ -48,12 +61,27 @@ final class ControllerManager: NSObject, ObservableObject {
     private var central: CBCentralManager!
     private var known: [UUID: Controller] = [:]
     private let logFile = FileLog()
+    private let network = OpenBikeControlServer()
+    private var legacyHandshake: Bool { UserDefaults.standard.bool(forKey: "legacyHandshake") }
+    private var verboseLog: Bool { UserDefaults.standard.bool(forKey: "verboseLog") }
 
     override init() {
         super.init()
         // First regular log line (the file already carries it as its own header).
         log = ["\(Date().formatted(date: .omitted, time: .standard))  \(FileLog.header)"]
         central = CBCentralManager(delegate: self, queue: .main)
+        network.onLog = { [weak self] in self?.append($0) }
+        network.onClientsChange = { [weak self] in self?.networkClients = $0 }
+        applyOutput()
+    }
+
+    private func applyOutput() {
+        if output == .network { network.start(); syncNetworkStatus() } else { network.stop() }
+    }
+
+    private func syncNetworkStatus() {
+        let ready = known.values.filter { $0.state == .ready }
+        network.setStatus(battery: ready.compactMap(\.battery).min(), connected: !ready.isEmpty)
     }
 
     // MARK: Mapping
@@ -90,7 +118,7 @@ final class ControllerManager: NSObject, ObservableObject {
         let all = Array(known.values)
         known.removeAll()
         for c in all {
-            releaseAll(c)
+            endSession(c)
             central.cancelPeripheralConnection(c.peripheral)
         }
         stopScan()
@@ -105,7 +133,10 @@ final class ControllerManager: NSObject, ObservableObject {
         logFile.write(line)
     }
 
-    private func refresh() { controllers = known.values.sorted { $0.kind.rawValue < $1.kind.rawValue } }
+    private func refresh() {
+        controllers = known.values.sorted { $0.kind.rawValue < $1.kind.rawValue }
+        syncNetworkStatus()
+    }
 
     // MARK: Button handling — buttons behave like keyboard keys
 
@@ -124,6 +155,12 @@ final class ControllerManager: NSObject, ObservableObject {
         append(buttons.isEmpty ? "released" : buttons.map(\.title).sorted().joined(separator: " + "))
 
         accessibilityGranted = KeyEmitter.isTrusted
+        if output == .network {
+            // Send releases even when disabled, so a held button can't get stuck in the trainer app.
+            network.send(OBC.buttonState(released.map { ($0.obcAction.rawValue, false) }
+                                         + (enabled ? newlyPressed : []).map { ($0.obcAction.rawValue, true) }))
+            return
+        }
         guard enabled else { return }
 
         for b in released { keyUp(b, on: c) }
@@ -156,10 +193,13 @@ final class ControllerManager: NSObject, ObservableObject {
         }
     }
 
-    private func releaseAll(_ c: Controller) {
+    private func releaseAll(_ c: Controller, mode: OutputMode? = nil) {
         c.repeatTimer?.invalidate()
         c.repeatTimer = nil
-        for b in c.pressed { keyUp(b, on: c) }
+        if (mode ?? output) == .network {
+            network.send(OBC.buttonState(c.pressed.map { ($0.obcAction.rawValue, false) }))
+        }
+        for b in c.pressed { keyUp(b, on: c) } // no-op for buttons that never sent a key
         c.pressed = []
         pressedButtons = Set(known.values.flatMap(\.pressed))
     }
@@ -168,6 +208,30 @@ final class ControllerManager: NSObject, ObservableObject {
         guard let ch = c.syncRx else { return }
         let type: CBCharacteristicWriteType = ch.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
         c.peripheral.writeValue(Data(bytes), for: ch, type: type)
+        if verboseLog { logFile.write("tx: \(Self.hex(bytes))") }
+    }
+
+    /// Sends the handshake packets a short pause apart, then starts the keepalive.
+    private func startSession(_ c: Controller) {
+        let legacy = legacyHandshake
+        for (i, packet) in c.kind.handshake(legacy: legacy).enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.1) { [weak self, weak c] in
+                guard let self, let c, c.state == .ready else { return }
+                self.write(packet, to: c)
+            }
+        }
+        c.keepAliveTimer?.invalidate()
+        guard let keepAlive = c.kind.keepAlive(legacy: legacy) else { return }
+        c.keepAliveTimer = Timer.scheduledTimer(withTimeInterval: Zwift.keepAliveInterval, repeats: true) { [weak self, weak c] _ in
+            guard let self, let c, c.state == .ready else { return }
+            self.write(keepAlive, to: c)
+        }
+    }
+
+    private func endSession(_ c: Controller) {
+        c.keepAliveTimer?.invalidate()
+        c.keepAliveTimer = nil
+        releaseAll(c)
     }
 
     private static func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02x", $0) }.joined(separator: " ") }
@@ -224,7 +288,7 @@ extension ControllerManager: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         guard let c = known[peripheral.identifier] else { return } // forgotten via Disconnect all
-        releaseAll(c)
+        endSession(c)
         c.disconnects += 1
         c.state = .reconnecting
         let uptime = c.connectedAt.map { String(format: " after %.0fs", Date().timeIntervalSince($0)) } ?? ""
@@ -271,8 +335,8 @@ extension ControllerManager: CBPeripheralDelegate {
         }
         // Subscribe first, then say "RideOn".
         guard characteristic.uuid == Zwift.syncTxChar, c.state != .ready else { return }
-        c.kind.handshake.forEach { write($0, to: c) }
         c.state = .ready
+        startSession(c)
         c.loggedVendorMessage = false
         append("\(c.kind.rawValue) ready – press a button")
         refresh()
@@ -281,6 +345,10 @@ extension ControllerManager: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard let c = known[peripheral.identifier], let data = characteristic.value else { return }
         let bytes = [UInt8](data)
+        // Diagnostics: `defaults write io.github.andriitrebukhin.clickshift verboseLog -bool true`
+        if verboseLog {
+            logFile.write("rx \(characteristic.uuid.uuidString.prefix(8)): \(Self.hex(bytes))")
+        }
         switch ZwiftParser.parse(bytes, kind: c.kind) {
         case let .buttons(buttons, unknownBits):
             handle(buttons, unknownBits: unknownBits, on: c)

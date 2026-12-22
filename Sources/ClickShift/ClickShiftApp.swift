@@ -27,7 +27,28 @@ struct ContentView: View {
                 Toggle("Enabled", isOn: $manager.enabled).toggleStyle(.switch).controlSize(.small)
             }
 
-            if !manager.accessibilityGranted {
+            GroupBox("Output") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("", selection: $manager.output) {
+                        ForEach(OutputMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    if manager.output == .network {
+                        HStack(spacing: 4) {
+                            Image(systemName: manager.networkClients > 0 ? "checkmark.circle.fill" : "ellipsis.circle")
+                                .foregroundStyle(manager.networkClients > 0 ? .green : .secondary)
+                            Text(manager.networkClients > 0
+                                 ? "Trainer app connected"
+                                 : "Waiting – pick ClickShift as a controller in MyWhoosh")
+                        }
+                        .font(.caption)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            if manager.output == .keyboard, !manager.accessibilityGranted {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Accessibility permission is needed to send key presses to other apps.")
@@ -81,9 +102,11 @@ struct ContentView: View {
                             }
                         }
                     }
-                    HStack {
-                        Spacer()
-                        Button("Reset to defaults") { manager.resetMappings() }.controlSize(.small)
+                    if manager.output == .keyboard {
+                        HStack {
+                            Spacer()
+                            Button("Reset to defaults") { manager.resetMappings() }.controlSize(.small)
+                        }
                     }
                 }
             } label: {
@@ -103,7 +126,9 @@ struct ContentView: View {
             }
 
             HStack {
-                Text("Key presses go to the app in focus.").font(.caption).foregroundStyle(.secondary)
+                Text(manager.output == .keyboard
+                     ? "Key presses go to the app in focus."
+                     : "Sent over the local network (OpenBikeControl).").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -142,14 +167,22 @@ struct ButtonCell: View {
                 .fontWeight(isPressed ? .bold : .regular)
                 .foregroundStyle(isPressed ? Color.accentColor : .primary)
                 .frame(width: 40, alignment: .leading)
-            Picker("", selection: Binding(
-                get: { manager.key(for: button) },
-                set: { manager.setKey($0, for: button) }
-            )) {
-                ForEach(KeyChoice.all) { Text($0.name).tag($0) }
+            if manager.output == .network {
+                // Fixed by the protocol: the trainer app decides what each action does.
+                Text(button.obcAction.title)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Picker("", selection: Binding(
+                    get: { manager.key(for: button) },
+                    set: { manager.setKey($0, for: button) }
+                )) {
+                    ForEach(KeyChoice.all) { Text($0.name).tag($0) }
+                }
+                .labelsHidden()
+                .controlSize(.small)
             }
-            .labelsHidden()
-            .controlSize(.small)
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 2)
