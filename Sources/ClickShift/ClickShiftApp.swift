@@ -3,10 +3,13 @@ import SwiftUI
 @main
 struct ClickShiftApp: App {
     @StateObject private var manager = ControllerManager()
+    private let updates = UpdateChecker()
+
+    init() { updates.start() } // at launch, not when the menu is first opened
 
     var body: some Scene {
         MenuBarExtra {
-            ContentView(manager: manager)
+            ContentView(manager: manager, updates: updates)
         } label: {
             Image(systemName: manager.controllers.contains { $0.state == .ready } ? "bicycle.circle.fill" : "bicycle.circle")
         }
@@ -16,6 +19,7 @@ struct ClickShiftApp: App {
 
 struct ContentView: View {
     @ObservedObject var manager: ControllerManager
+    let updates: UpdateChecker
 
     private var shownKind: ControllerKind { manager.controllers.first?.kind ?? manager.lastKind }
 
@@ -26,6 +30,8 @@ struct ContentView: View {
                 Spacer()
                 Toggle("Enabled", isOn: $manager.enabled).toggleStyle(.switch).controlSize(.small)
             }
+
+            UpdateBanner(updates: updates)
 
             if !manager.accessibilityGranted {
                 GroupBox {
@@ -101,6 +107,8 @@ struct ContentView: View {
                 }
                 .frame(height: 90)
             }
+
+            UpdateSettings(updates: updates)
 
             HStack {
                 Text("Key presses go to the app in focus.").font(.caption).foregroundStyle(.secondary)

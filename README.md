@@ -28,7 +28,8 @@ ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its 
 - **See which button is which:** the matching row lights up while you press a button.
 - **Reconnects on its own:** if the controller drops, ClickShift reconnects to it as soon as it's back in range.
 - **Battery level** for each controller.
-- **Offline:** no network access, no accounts, no telemetry.
+- **Update notices:** checks GitHub once a day and tells you in the menu when a new version is out.
+- **Private:** no accounts, no telemetry. The update check is the only internet request, and you can turn it off.
 
 ## Supported controllers
 
@@ -109,6 +110,14 @@ Click the bicycle icon in the menu bar to open ClickShift. There you can:
 - **Restore the bindings below:** use **Reset to defaults**.
 
 Key presses go to the app in focus, so keep the app you want to control active.
+
+### Updates
+
+ClickShift asks GitHub once a day for the latest release. If there's a newer one, the menu shows a **Download…** button that opens the release page. ClickShift never downloads or installs anything itself. The request contains no information about you or your controller, but GitHub sees your IP address, as with any website.
+
+To update, quit ClickShift, drag the new version onto **Applications** and replace the old one. Then allow it again under *Privacy & Security* as on first install, and re-add it under *Accessibility*.
+
+To turn this off, clear **Check for updates daily**. **Check now** still works.
 
 ### Default bindings (MyWhoosh layout)
 
