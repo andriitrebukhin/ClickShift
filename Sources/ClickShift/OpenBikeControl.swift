@@ -3,9 +3,19 @@ import Network
 
 /// Where button presses go.
 enum OutputMode: String, CaseIterable, Identifiable {
-    case keyboard, network
+    case network, keyboard // the menu shows them in this order
     var id: String { rawValue }
     var title: String { self == .keyboard ? "Keyboard" : "Network" }
+
+    /// The saved choice, or Network on a new install. Anyone who already used ClickShift with a controller before
+    /// there was a choice (up to 0.1.1) stays on Keyboard, so updating doesn't switch off their keys.
+    /// The result is saved, because after the first controller a new install would look like an old one.
+    static func load(from defaults: UserDefaults = .standard) -> OutputMode {
+        if let saved = defaults.string(forKey: "output").flatMap(OutputMode.init) { return saved }
+        let mode: OutputMode = defaults.string(forKey: "lastKind") == nil ? .network : .keyboard
+        defaults.set(mode.rawValue, forKey: "output")
+        return mode
+    }
 }
 
 /// OpenBikeControl protocol, network (mDNS + TCP) transport.

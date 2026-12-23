@@ -39,7 +39,7 @@ final class ControllerManager: NSObject, ObservableObject {
     }
     /// Where button presses go: key presses to the app in focus, or OpenBikeControl over the local network
     /// for the buttons that have a network action.
-    @Published var output = OutputMode(rawValue: UserDefaults.standard.string(forKey: "output") ?? "") ?? .keyboard {
+    @Published var output = OutputMode.load() {
         didSet {
             guard output != oldValue else { return }
             UserDefaults.standard.set(output.rawValue, forKey: "output")

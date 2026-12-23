@@ -37,6 +37,38 @@ import Testing
     }
 }
 
+@Suite struct OutputModeTests {
+    private func withDefaults(_ run: (UserDefaults) -> Void) throws {
+        let suite = "ClickShiftTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        run(defaults)
+    }
+
+    @Test func newInstallUsesNetworkAndKeepsIt() throws {
+        try withDefaults { defaults in
+            #expect(OutputMode.load(from: defaults) == .network)
+            defaults.set("Zwift Click v2", forKey: "lastKind") // a controller was found later
+            #expect(OutputMode.load(from: defaults) == .network)
+        }
+    }
+
+    @Test func updatingFromKeyboardOnlyVersionKeepsKeyboard() throws {
+        try withDefaults { defaults in
+            defaults.set("Zwift Click", forKey: "lastKind")
+            #expect(OutputMode.load(from: defaults) == .keyboard)
+        }
+    }
+
+    @Test(arguments: OutputMode.allCases) func savedChoiceWins(mode: OutputMode) throws {
+        try withDefaults { defaults in
+            defaults.set("Zwift Click", forKey: "lastKind")
+            defaults.set(mode.rawValue, forKey: "output")
+            #expect(OutputMode.load(from: defaults) == mode)
+        }
+    }
+}
+
 @MainActor @Suite struct MessagePacerTests {
     @Test func burstIsSpacedOutInOrder() async throws {
         var sent: [(message: [UInt8], at: Date)] = []
