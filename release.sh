@@ -27,6 +27,8 @@ if [[ "$PUBLISH" == "--publish" ]]; then
     command -v gh >/dev/null || { echo "error: GitHub CLI (gh) not found" >&2; exit 1; }
     git rev-parse --git-dir >/dev/null 2>&1 || { echo "error: not a git repository" >&2; exit 1; }
     [[ -z "$(git status --porcelain)" ]] || { echo "error: commit or stash your changes first" >&2; exit 1; }
+    # An ad-hoc signed release would make every user grant Accessibility again.
+    ./signing.sh check
     if git rev-parse "$TAG" >/dev/null 2>&1 || gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
         echo "error: $TAG already exists" >&2; exit 1
     fi

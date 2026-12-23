@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds ClickShift.app (release) and ad-hoc signs it. Requires only Xcode Command Line Tools.
+# Builds ClickShift.app (release) and signs it (see signing.sh). Requires only Xcode Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -13,8 +13,8 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp "$BIN" "$APP/Contents/MacOS/ClickShift"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
-# Ad-hoc signature (local use only). Not sandboxed: posting key events needs Accessibility.
-codesign --force --sign - --identifier io.github.andriitrebukhin.clickshift "$APP"
+# Not sandboxed: posting key events needs Accessibility.
+./signing.sh sign "$APP"
 
 # Disk image for GitHub Releases: app + Applications shortcut over a background with an arrow.
 DMG="build/ClickShift.dmg"
