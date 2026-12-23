@@ -88,7 +88,27 @@ swift test
                                # and creates the GitHub release with both files
 ```
 
-Publishing needs the [GitHub CLI](https://cli.github.com) signed in with push access to the repo.
+Publishing needs the [GitHub CLI](https://cli.github.com) signed in with push access to the repo, and the signing certificate below.
+
+### Signing certificate
+
+macOS ties the Accessibility permission to the app's signature. ClickShift releases are signed with one self-signed certificate, so the permission can carry over from one version to the next. The certificate is free and doesn't replace Apple notarization. Without it, `build.sh` signs ad-hoc and everything else works the same.
+
+The maintainer creates it once:
+
+```sh
+./signing.sh create
+```
+
+This adds the certificate to the login keychain, saves a password-protected backup as `~/ClickShift-signing.p12`, and writes its public fingerprint to `signing-cert.sha1`. Commit the fingerprint. **Never commit the backup:** anyone who has it and its password can sign an app that macOS treats as ClickShift. If the certificate is lost, every user has to grant Accessibility again.
+
+The first time `build.sh` signs with it, macOS asks to use the key. Enter your Mac password and choose **Always Allow**.
+
+To sign on another Mac, import the backup there:
+
+```sh
+security import ClickShift-signing.p12 -k ~/Library/Keychains/login.keychain-db -T /usr/bin/codesign
+```
 
 ## First run
 
@@ -97,7 +117,7 @@ Publishing needs the [GitHub CLI](https://cli.github.com) signed in with push ac
    *System Settings › Privacy & Security › Accessibility*. macOS needs this before an app can send key presses to other apps.
 3. **Wake the controller:** press any button on the Click. ClickShift finds it and connects automatically.
 
-> **After every rebuild**, remove ClickShift from the Accessibility list and add it again.
+> **If you build ClickShift yourself** without the [signing certificate](#signing-certificate), remove it from the Accessibility list and add it again after every rebuild.
 > An ad-hoc signed app gets a new signature each time you build it, and macOS ties the permission to that signature.
 
 ## Usage
