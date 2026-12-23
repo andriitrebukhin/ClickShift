@@ -37,7 +37,8 @@ final class ControllerManager: NSObject, ObservableObject {
     @Published var enabled = UserDefaults.standard.object(forKey: "enabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(enabled, forKey: "enabled") }
     }
-    /// Where button presses go: key presses to the app in focus, or OpenBikeControl over the local network.
+    /// Where button presses go: key presses to the app in focus, or OpenBikeControl over the local network
+    /// for the buttons that have a network action.
     @Published var output = OutputMode(rawValue: UserDefaults.standard.string(forKey: "output") ?? "") ?? .keyboard {
         didSet {
             guard output != oldValue else { return }
@@ -156,17 +157,14 @@ final class ControllerManager: NSObject, ObservableObject {
         append(buttons.isEmpty ? "released" : buttons.map(\.title).sorted().joined(separator: " + "))
 
         accessibilityGranted = KeyEmitter.isTrusted
+        // Release even when disabled, so a held button, key or modifier can never get stuck.
         if output == .network {
-            // Send releases even when disabled, so a held button can't get stuck in the trainer app.
-            network.send(OBC.buttonState(released.map { ($0.obcAction.rawValue, false) }
-                                         + (enabled ? newlyPressed : []).map { ($0.obcAction.rawValue, true) }))
-            return
+            network.send(OBC.buttonState(released: released, pressed: enabled ? newlyPressed : []))
         }
-        // Release even when disabled, so a held key or modifier can never get stuck.
-        for b in released { keyUp(b, on: c) }
+        for b in released { keyUp(b, on: c) } // no-op for buttons that never sent a key
         guard enabled else { return }
 
-        for b in newlyPressed {
+        for b in newlyPressed where output == .keyboard || b.obcAction == nil {
             let k = binding(for: b)
             guard !k.isNone else { continue }
             c.held[b] = (Date(), k)
@@ -202,9 +200,9 @@ final class ControllerManager: NSObject, ObservableObject {
         c.repeatTimer?.invalidate()
         c.repeatTimer = nil
         if (mode ?? output) == .network {
-            network.send(OBC.buttonState(c.pressed.map { ($0.obcAction.rawValue, false) }))
+            network.send(OBC.buttonState(released: c.pressed))
         }
-        for b in c.pressed { keyUp(b, on: c) } // no-op for buttons that never sent a key
+        for b in c.pressed { keyUp(b, on: c) }
         c.pressed = []
         pressedButtons = Set(known.values.flatMap(\.pressed))
     }

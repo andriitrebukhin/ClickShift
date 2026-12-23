@@ -14,21 +14,15 @@ enum OBC {
     static let serviceType = "_openbikecontrol._tcp"
     static let serviceUUID = "d273f680-d548-419d-b9d1-fa0472345229"
 
-    /// Standard button IDs.
+    /// Standard button IDs, limited to the ones ClickShift sends.
     enum Action: UInt8 {
         case shiftUp = 0x01, shiftDown = 0x02
-        case up = 0x10, down = 0x11
-        case select = 0x14, back = 0x15, menu = 0x16
         case steerLeft = 0x18, steerRight = 0x19
-        case cameraView = 0x40
 
         var title: String {
             switch self {
             case .shiftUp: "Shift up"; case .shiftDown: "Shift down"
-            case .up: "Up"; case .down: "Down"
-            case .select: "Select"; case .back: "Back"; case .menu: "Menu"
             case .steerLeft: "Steer left"; case .steerRight: "Steer right"
-            case .cameraView: "Camera"
             }
         }
     }
@@ -36,6 +30,12 @@ enum OBC {
     /// Button State: `[0x01, id, state, id, state, …]`, state 1 = pressed, 0 = released. Empty if nothing changed.
     static func buttonState(_ changes: [(id: UInt8, pressed: Bool)]) -> [UInt8] {
         changes.isEmpty ? [] : [0x01] + changes.flatMap { [$0.id, $0.pressed ? 0x01 : 0x00] }
+    }
+
+    /// Button State for ClickShift's buttons. Those without a network action are left out.
+    static func buttonState(released: Set<ControllerButton>, pressed: Set<ControllerButton> = []) -> [UInt8] {
+        func ids(_ buttons: Set<ControllerButton>) -> [UInt8] { buttons.compactMap { $0.obcAction?.rawValue }.sorted() }
+        return buttonState(ids(released).map { ($0, false) } + ids(pressed).map { ($0, true) })
     }
 
     /// Device Status: `[0x02, battery 0–100 or 0xFF if unknown, connected]`.
@@ -58,20 +58,47 @@ enum OBC {
 }
 
 extension ControllerButton {
-    /// What each button does in a trainer app over OpenBikeControl.
-    var obcAction: OBC.Action {
+    /// What the button does in a trainer app over OpenBikeControl. The rest press their key in Network mode too:
+    /// MyWhoosh lists actions such as Select, Menu and Camera as supported but is reported not to act on them.
+    var obcAction: OBC.Action? {
         switch self {
         case .plus: .shiftUp
         case .minus: .shiftDown
-        case .navUp: .up
-        case .navDown: .down
         case .navLeft: .steerLeft
         case .navRight: .steerRight
-        case .a: .select
-        case .b: .back
-        case .y: .cameraView
-        case .z: .menu
+        case .navUp, .navDown, .a, .b, .y, .z: nil
         }
+    }
+}
+
+/// Hands messages on in order with a short gap between them. They have no length marker, so an app that
+/// receives a press and a release in one read can misparse them and see the button as stuck. Main queue only.
+final class MessagePacer {
+    static let gap: TimeInterval = 0.02
+
+    private let transmit: ([UInt8]) -> Void
+    private var waiting: [[UInt8]] = []
+    private var inGap = false
+
+    init(transmit: @escaping ([UInt8]) -> Void) { self.transmit = transmit }
+
+    func send(_ message: [UInt8]) {
+        waiting.append(message)
+        if !inGap { next() }
+    }
+
+    /// Hands on everything still waiting at once, for use right before closing.
+    func flush() {
+        let rest = waiting
+        waiting = []
+        rest.forEach(transmit)
+    }
+
+    private func next() {
+        inGap = !waiting.isEmpty
+        guard inGap else { return }
+        transmit(waiting.removeFirst())
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.gap) { [weak self] in self?.next() }
     }
 }
 
@@ -85,6 +112,7 @@ final class OpenBikeControlServer {
     private var clients: [NWConnection] = []
     private var statusTimer: Timer?
     private var status = OBC.deviceStatus(battery: nil, connected: false)
+    private lazy var pacer = MessagePacer { [weak self] in self?.transmit($0) }
 
     /// Stable per-install ID for the TXT record.
     private static var deviceID: String {
@@ -98,7 +126,10 @@ final class OpenBikeControlServer {
     func start() {
         guard listener == nil else { return }
         do {
-            let l = try NWListener(using: .tcp) // any free port; apps find it through Bonjour
+            // Don't let TCP hold messages back and merge them (see MessagePacer).
+            let tcp = NWProtocolTCP.Options()
+            tcp.noDelay = true
+            let l = try NWListener(using: NWParameters(tls: nil, tcp: tcp)) // any free port; apps find it through Bonjour
             l.service = NWListener.Service(name: "ClickShift", type: OBC.serviceType, txtRecord: NWTXTRecord([
                 "version": "1",
                 "id": Self.deviceID,
@@ -137,6 +168,7 @@ final class OpenBikeControlServer {
         statusTimer = nil
         listener?.cancel()
         listener = nil
+        pacer.flush() // so held buttons are still released
         let open = clients
         clients = []
         open.forEach { $0.cancel() }
@@ -151,7 +183,11 @@ final class OpenBikeControlServer {
     }
 
     func send(_ bytes: [UInt8]) {
-        guard !bytes.isEmpty else { return }
+        guard !bytes.isEmpty, !clients.isEmpty else { return }
+        pacer.send(bytes)
+    }
+
+    private func transmit(_ bytes: [UInt8]) {
         for c in clients where c.state == .ready {
             c.send(content: Data(bytes), completion: .contentProcessed { _ in })
         }

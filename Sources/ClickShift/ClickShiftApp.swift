@@ -48,10 +48,13 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            if manager.output == .keyboard, !manager.accessibilityGranted {
+            // Click v1 has no buttons that press keys in Network mode.
+            if !manager.accessibilityGranted, manager.output == .keyboard || shownKind == .clickV2 {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Accessibility permission is needed to send key presses to other apps.")
+                        Text(manager.output == .keyboard
+                             ? "Accessibility permission is needed to send key presses to other apps."
+                             : "Accessibility permission is needed for the buttons that press keys. Shifting and steering work without it.")
                             .font(.callout)
                         HStack {
                             Button("Grant…") { KeyEmitter.requestTrust() }
@@ -102,7 +105,7 @@ struct ContentView: View {
                             }
                         }
                     }
-                    if manager.output == .keyboard {
+                    if manager.output == .keyboard || shownKind == .clickV2 {
                         HStack {
                             Spacer()
                             Button("Reset to defaults") { manager.resetMappings() }.controlSize(.small)
@@ -128,6 +131,8 @@ struct ContentView: View {
             HStack {
                 Text(manager.output == .keyboard
                      ? "Key presses go to the app in focus."
+                     : shownKind == .clickV2
+                     ? "Shifting and steering use the network. Keys go to the app in focus."
                      : "Sent over the local network (OpenBikeControl).").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
@@ -168,9 +173,9 @@ struct ButtonCell: View {
                 .fontWeight(isPressed ? .bold : .regular)
                 .foregroundStyle(isPressed ? Color.accentColor : .primary)
                 .frame(width: 40, alignment: .leading)
-            if manager.output == .network {
+            if manager.output == .network, let action = button.obcAction {
                 // Fixed by the protocol: the trainer app decides what each action does.
-                Text(button.obcAction.title)
+                Text(action.title)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

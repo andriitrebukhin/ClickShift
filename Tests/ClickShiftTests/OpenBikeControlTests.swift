@@ -24,10 +24,37 @@ import Testing
         #expect(OBC.appInfo([0x03, 0x01, 0x00, 0x00]) == nil) // haptic, not app info
     }
 
-    @Test func shiftButtonsMapToShiftActions() {
-        #expect(ControllerButton.plus.obcAction == .shiftUp)
-        #expect(ControllerButton.minus.obcAction == .shiftDown)
-        #expect(Set(ControllerButton.allCases.map(\.obcAction)).count == ControllerButton.allCases.count)
+    @Test func onlyShiftingAndSteeringUseTheNetwork() {
+        let actions: [ControllerButton: OBC.Action] = [
+            .plus: .shiftUp, .minus: .shiftDown, .navLeft: .steerLeft, .navRight: .steerRight,
+        ]
+        for button in ControllerButton.allCases { #expect(button.obcAction == actions[button]) }
+    }
+
+    @Test func buttonsWithoutNetworkActionAreLeftOut() {
+        #expect(OBC.buttonState(released: [.plus, .a], pressed: [.navLeft, .z]) == [0x01, 0x01, 0x00, 0x18, 0x01])
+        #expect(OBC.buttonState(released: [.b], pressed: [.navUp]).isEmpty)
+    }
+}
+
+@MainActor @Suite struct MessagePacerTests {
+    @Test func burstIsSpacedOutInOrder() async throws {
+        var sent: [(message: [UInt8], at: Date)] = []
+        let pacer = MessagePacer { sent.append(($0, Date())) }
+        let burst: [[UInt8]] = [[1, 1, 1], [1, 1, 0], [1, 2, 1], [1, 2, 0]]
+        burst.forEach(pacer.send)
+        #expect(sent.map(\.message) == [[1, 1, 1]]) // the first goes out without delay
+        for _ in 0..<200 where sent.count < burst.count { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(sent.map(\.message) == burst)
+        for (a, b) in zip(sent, sent.dropFirst()) { #expect(b.at.timeIntervalSince(a.at) >= MessagePacer.gap * 0.9) }
+    }
+
+    @Test func flushSendsTheRest() {
+        var sent: [[UInt8]] = []
+        let pacer = MessagePacer { sent.append($0) }
+        [[1, 1, 1], [1, 1, 0]].forEach(pacer.send)
+        pacer.flush()
+        #expect(sent == [[1, 1, 1], [1, 1, 0]])
     }
 }
 

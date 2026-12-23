@@ -23,7 +23,7 @@ ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its 
 ## Features
 
 - **Native and light:** Swift, SwiftUI and CoreBluetooth. Lives in the menu bar.
-- **Two outputs:** key presses for the app in focus, or [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) over your local network for MyWhoosh and other apps that support it. The network output needs no Accessibility permission and works when the trainer app isn't in focus.
+- **Two outputs:** key presses for the app in focus, or [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) over your local network for MyWhoosh and other apps that support it. Over the network, shifting and steering need no Accessibility permission and work when the trainer app isn't in focus.
 - **Per-button key mapping:** buttons behave like keyboard keys. The key goes down when you press and up when you let go. If you keep holding, it repeats every 350 ms.
 - **Modifiers and hold-to-talk:** add ⌘ ⌥ ⌃ ⇧ fn (left or right side) to any button, for combos like ⇧⌘K, or with no key to hold just the modifier for as long as you hold the button, e.g. push-to-talk.
 - **See which button is which:** the matching row lights up while you press a button.
@@ -139,14 +139,13 @@ Instead of key presses, ClickShift can send button presses straight to a trainer
 2. In MyWhoosh, open the device connection screen, choose the controller entry and pick **ClickShift**.
 3. ClickShift shows **Trainer app connected**. Shift with `+` and `−`.
 
-The buttons send fixed actions, and the trainer app decides what each one does:
-
-| Button | Action |
+| Button | Sent as |
 |---|---|
-| `+` / `−` | Shift up / Shift down |
-| D-pad ↑ ↓ | Up / Down |
-| D-pad ← → | Steer left / Steer right |
-| A, B, Y, Z | Select, Back, Camera, Menu |
+| `+` / `−` | Shift up / Shift down, over the network |
+| D-pad ← → | Steer left / Steer right, over the network. Hold to steer. |
+| D-pad ↑ ↓, A, B, Y, Z | The key you pick, as in Keyboard mode |
+
+The buttons in the last row need the Accessibility permission and the trainer app in focus on this Mac. They press keys because MyWhoosh doesn't seem to act on the matching network buttons.
 
 Other apps that list OpenBikeControl network support should work the same way. Only MyWhoosh's setup is described here.
 
