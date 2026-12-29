@@ -24,5 +24,11 @@
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>ClickShift connects to your Zwift Click controller over Bluetooth.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_openbikecontrol._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>In Network output mode, ClickShift advertises itself on your local network so a trainer app such as MyWhoosh can receive button presses.</string>
 </dict>
 </plist>

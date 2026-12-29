@@ -27,10 +27,34 @@ struct ContentView: View {
                 Toggle("Enabled", isOn: $manager.enabled).toggleStyle(.switch).controlSize(.small)
             }
 
-            if !manager.accessibilityGranted {
+            GroupBox("Output") {
+                VStack(alignment: .leading, spacing: 4) {
+                    Picker("", selection: $manager.output) {
+                        ForEach(OutputMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    if manager.output == .network {
+                        HStack(spacing: 4) {
+                            Image(systemName: manager.networkClients > 0 ? "checkmark.circle.fill" : "ellipsis.circle")
+                                .foregroundStyle(manager.networkClients > 0 ? .green : .secondary)
+                            Text(manager.networkClients > 0
+                                 ? "Trainer app connected"
+                                 : "Waiting – pick ClickShift as a controller in MyWhoosh")
+                        }
+                        .font(.caption)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            // Click v1 has no buttons that press keys in Network mode.
+            if !manager.accessibilityGranted, manager.output == .keyboard || shownKind == .clickV2 {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Accessibility permission is needed to send key presses to other apps.")
+                        Text(manager.output == .keyboard
+                             ? "Accessibility permission is needed to send key presses to other apps."
+                             : "Accessibility permission is needed for the buttons that press keys. Shifting and steering work without it.")
                             .font(.callout)
                         HStack {
                             Button("Grant…") { KeyEmitter.requestTrust() }
@@ -81,9 +105,11 @@ struct ContentView: View {
                             }
                         }
                     }
-                    HStack {
-                        Spacer()
-                        Button("Reset to defaults") { manager.resetMappings() }.controlSize(.small)
+                    if manager.output == .keyboard || shownKind == .clickV2 {
+                        HStack {
+                            Spacer()
+                            Button("Reset to defaults") { manager.resetMappings() }.controlSize(.small)
+                        }
                     }
                 }
             } label: {
@@ -103,7 +129,11 @@ struct ContentView: View {
             }
 
             HStack {
-                Text("Key presses go to the app in focus.").font(.caption).foregroundStyle(.secondary)
+                Text(manager.output == .keyboard
+                     ? "Key presses go to the app in focus."
+                     : shownKind == .clickV2
+                     ? "Shifting and steering use the network. Keys go to the app in focus."
+                     : "Sent over the local network (OpenBikeControl).").font(.caption).foregroundStyle(.secondary)
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }
@@ -143,42 +173,50 @@ struct ButtonCell: View {
                 .fontWeight(isPressed ? .bold : .regular)
                 .foregroundStyle(isPressed ? Color.accentColor : .primary)
                 .frame(width: 40, alignment: .leading)
-            Menu {
-                ForEach(Modifier.displayOrder) { m in
-                    Toggle(m.title, isOn: Binding(
-                        get: { binding.modifiers.contains(m) },
-                        set: { on in
-                            var b = manager.binding(for: button)
-                            if on { b.modifiers.insert(m) } else { b.modifiers.remove(m) }
-                            manager.setBinding(b, for: button)
-                        }
-                    ))
+            if manager.output == .network, let action = button.obcAction {
+                // Fixed by the protocol: the trainer app decides what each action does.
+                Text(action.title)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Menu {
+                    ForEach(Modifier.displayOrder) { m in
+                        Toggle(m.title, isOn: Binding(
+                            get: { binding.modifiers.contains(m) },
+                            set: { on in
+                                var b = manager.binding(for: button)
+                                if on { b.modifiers.insert(m) } else { b.modifiers.remove(m) }
+                                manager.setBinding(b, for: button)
+                            }
+                        ))
+                    }
+                    Divider()
+                    Button("No modifiers") {
+                        var b = manager.binding(for: button)
+                        b.modifiers = []
+                        manager.setBinding(b, for: button)
+                    }
+                    .disabled(binding.modifiers.isEmpty)
+                } label: {
+                    Text(binding.modifiers.isEmpty ? "mod" : binding.modifierSymbols)
+                        .foregroundStyle(binding.modifiers.isEmpty ? .secondary : .primary)
                 }
-                Divider()
-                Button("No modifiers") {
-                    var b = manager.binding(for: button)
-                    b.modifiers = []
-                    manager.setBinding(b, for: button)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Modifiers held while this button is held. Pick none for the key to make it a hold-only button (e.g. push-to-talk).")
+                Picker("", selection: Binding(
+                    get: { binding.key },
+                    set: {
+                        var b = manager.binding(for: button)
+                        b.key = $0
+                        manager.setBinding(b, for: button)
+                    }
+                )) {
+                    ForEach(KeyChoice.all) { Text($0.name).tag($0) }
                 }
-                .disabled(binding.modifiers.isEmpty)
-            } label: {
-                Text(binding.modifiers.isEmpty ? "mod" : binding.modifierSymbols)
-                    .foregroundStyle(binding.modifiers.isEmpty ? .secondary : .primary)
+                .labelsHidden()
             }
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("Modifiers held while this button is held. Pick none for the key to make it a hold-only button (e.g. push-to-talk).")
-            Picker("", selection: Binding(
-                get: { binding.key },
-                set: {
-                    var b = manager.binding(for: button)
-                    b.key = $0
-                    manager.setBinding(b, for: button)
-                }
-            )) {
-                ForEach(KeyChoice.all) { Text($0.name).tag($0) }
-            }
-            .labelsHidden()
         }
         .controlSize(.small)
         .padding(.horizontal, 4)
