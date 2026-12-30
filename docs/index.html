@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClickShift – Zwift Click as a Mac keyboard</title>
-<meta name="description" content="A free, open-source macOS menu-bar app that turns Zwift Click controller buttons into key presses. Shift gears in MyWhoosh from your handlebars.">
+<title>ClickShift – use a Zwift Click with MyWhoosh on your Mac</title>
+<meta name="description" content="A free, open-source macOS menu-bar app that connects a Zwift Click to MyWhoosh or turns its buttons into key presses. Shift gears from your handlebars.">
 <meta property="og:title" content="ClickShift">
-<meta property="og:description" content="Use a Zwift Click controller as a keyboard on your Mac.">
+<meta property="og:description" content="Shift gears in MyWhoosh with a Zwift Click, or use it as a keyboard on your Mac.">
 <meta property="og:image" content="https://andriitrebukhin.github.io/ClickShift/icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
@@ -96,24 +96,24 @@
   <header>
     <img src="icon.png" alt="ClickShift icon" width="128" height="128">
     <h1>ClickShift</h1>
-    <p class="tagline">Use a Zwift Click controller as a keyboard on your Mac. Shift gears in MyWhoosh right from your handlebars.</p>
+    <p class="tagline">Shift gears in MyWhoosh with a Zwift Click, or use it as a keyboard on your Mac.</p>
 
     <a id="download" class="download" href="https://github.com/andriitrebukhin/ClickShift/releases/latest">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
       <span id="download-label">Download for macOS</span>
     </a>
-    <p class="meta"><span id="download-meta">Free and open source · macOS 13 or later</span> · <a href="https://github.com/andriitrebukhin/ClickShift">Source on GitHub</a></p>
+    <p class="meta"><span id="download-meta">Free and open source · macOS 13 or later, Apple silicon</span> · <a href="https://github.com/andriitrebukhin/ClickShift">Source on GitHub</a></p>
   </header>
 
   <section>
     <h2>Features</h2>
     <div class="features">
       <div class="feature"><h3>Native and light</h3><p>Swift and SwiftUI. Lives in your menu bar.</p></div>
-      <div class="feature"><h3>Any key, any app</h3><p>Map each button to the key you want. Works with any app that takes keyboard input.</p></div>
-      <div class="feature"><h3>Feels like a keyboard</h3><p>Hold a button and its key repeats, just like a real key.</p></div>
+      <div class="feature"><h3>Connects to MyWhoosh</h3><p>Shift and steer over your local network, even when MyWhoosh isn't in focus.</p></div>
+      <div class="feature"><h3>Any key, any app</h3><p>Or map each button to a key, with modifiers such as ⌘ if you like. Works with any app that takes keyboard input.</p></div>
       <div class="feature"><h3>Reconnects on its own</h3><p>If the controller drops, ClickShift picks it up again as soon as it's back.</p></div>
       <div class="feature"><h3>Battery level</h3><p>See how much charge your controller has left.</p></div>
-      <div class="feature"><h3>Private</h3><p>No network access, no accounts, no tracking.</p></div>
+      <div class="feature"><h3>Private</h3><p>No accounts, no tracking. It only goes online to check for updates, and you can turn that off.</p></div>
     </div>
   </section>
 
@@ -129,17 +129,18 @@
   </section>
 
   <section>
-    <h2>Default keys</h2>
+    <h2>Default buttons</h2>
     <div class="scroll">
     <table>
-      <tr><th>Button</th><th>Key</th><th>In MyWhoosh</th></tr>
-      <tr><td><span class="plus">+</span></td><td><kbd>K</kbd></td><td>Shift up (harder)</td></tr>
-      <tr><td><span class="minus">−</span></td><td><kbd>I</kbd></td><td>Shift down (easier)</td></tr>
-      <tr><td>D-pad</td><td class="keys"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Arrow keys</td></tr>
-      <tr><td>A, B, Y, Z</td><td class="keys"><kbd>1</kbd> <kbd>U</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>—</td></tr>
+      <tr><th>Button</th><th>Network</th><th>Keyboard</th></tr>
+      <tr><td><span class="plus">+</span></td><td>Shift up (harder)</td><td><kbd>K</kbd></td></tr>
+      <tr><td><span class="minus">−</span></td><td>Shift down (easier)</td><td><kbd>I</kbd></td></tr>
+      <tr><td>D-pad ← →</td><td>Steer (hold)</td><td class="keys"><kbd>←</kbd> <kbd>→</kbd></td></tr>
+      <tr><td>D-pad ↑ ↓</td><td>Same keys as Keyboard</td><td class="keys"><kbd>↑</kbd> <kbd>↓</kbd></td></tr>
+      <tr><td>A, B, Y, Z</td><td>Same keys as Keyboard</td><td class="keys"><kbd>1</kbd> <kbd>U</kbd> <kbd>2</kbd> <kbd>3</kbd></td></tr>
     </table>
     </div>
-    <p class="meta">Change any of them in the app's menu.</p>
+    <p class="meta">Choose Network or Keyboard and change any key in the app's menu.</p>
   </section>
 
   <section>
@@ -147,10 +148,11 @@
     <ol>
       <li>Download and open <strong>ClickShift.dmg</strong>, then drag <strong>ClickShift</strong> onto <strong>Applications</strong>.</li>
       <li>Open ClickShift. macOS blocks it the first time because it isn't notarized by Apple. Close the warning, go to <em>System Settings › Privacy &amp; Security</em> and click <strong>Open Anyway</strong>.</li>
-      <li>Allow <strong>Bluetooth</strong> when asked, and turn ClickShift on in <em>System Settings › Privacy &amp; Security › Accessibility</em> so it can send key presses.</li>
+      <li>Allow <strong>Bluetooth</strong> and <strong>local network</strong> access when asked. To use buttons that press keys, also turn ClickShift on in <em>System Settings › Privacy &amp; Security › Accessibility</em>.</li>
       <li>Press any button on your Click. ClickShift finds it and connects.</li>
+      <li>In MyWhoosh, open the device connection screen, choose the controller entry and pick <strong>ClickShift</strong>.</li>
     </ol>
-    <p class="note">Updating? Remove ClickShift from the Accessibility list and add it again, because each new version has a new signature. To check your download, get the <code>.sha256</code> file from the release and run <code>shasum -a 256 -c ClickShift-&lt;version&gt;.dmg.sha256</code>.</p>
+    <p class="note">Updating from 0.1.1 or earlier? Remove ClickShift from the Accessibility list and add it again, because its signature has changed. It also stays in Keyboard mode until you switch. To check your download, get the <code>.sha256</code> file from the release and run <code>shasum -a 256 -c ClickShift-&lt;version&gt;.dmg.sha256</code>.</p>
   </section>
 
   <footer>
@@ -171,7 +173,7 @@
       const version = release.tag_name.replace(/^v/, "");
       const mb = (dmg.size / 1048576).toFixed(1);
       document.getElementById("download-label").textContent = "Download ClickShift " + version;
-      document.getElementById("download-meta").textContent = mb + " MB · macOS 13 or later · free and open source";
+      document.getElementById("download-meta").textContent = mb + " MB · macOS 13 or later, Apple silicon · free and open source";
     })
     .catch(() => {});
 </script>

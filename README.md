@@ -5,7 +5,7 @@
 <h1 align="center">ClickShift</h1>
 
 <p align="center">
-  Use a Zwift Click controller as a keyboard on your Mac.<br>
+  Shift gears in MyWhoosh with a Zwift Click, or use it as a keyboard on your Mac.<br>
   A small, native macOS menu-bar app with no extra dependencies.
 </p>
 
@@ -16,7 +16,7 @@
 
 ---
 
-ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its buttons into keyboard key presses. It works with any app that takes keyboard input. The default bindings match **MyWhoosh**, so you can shift gears there right away.
+ClickShift connects to a Zwift Click controller over Bluetooth LE and sends its buttons to your trainer app. **MyWhoosh** can receive shifts and steering directly over your local network. ClickShift can also turn the buttons into key presses, which work with any app that takes keyboard input.
 
 > **Not affiliated with Zwift.** "Zwift" and "Zwift Click" are trademarks of Zwift, Inc. They're used here only to say which hardware this app works with.
 
@@ -29,7 +29,8 @@ ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its 
 - **See which button is which:** the matching row lights up while you press a button.
 - **Reconnects on its own:** if the controller drops, ClickShift reconnects to it as soon as it's back in range.
 - **Battery level** for each controller.
-- **Private:** no internet access, no accounts, no telemetry. The network output stays on your local network.
+- **Update notices:** checks GitHub once a day and tells you in the menu when a new version is out.
+- **Private:** no accounts, no telemetry. The update check is the only internet request, and you can turn it off. The network output stays on your local network.
 
 ## Supported controllers
 
@@ -60,7 +61,7 @@ Then follow [First run](#first-run).
 
 ## Requirements
 
-- macOS 13 Ventura or later
+- macOS 13 Ventura or later. The download needs a Mac with Apple silicon (M1 or newer).
 - A Mac with Bluetooth LE
 - To build from source: Xcode **or** just the Command Line Tools (`xcode-select --install`)
 
@@ -127,7 +128,7 @@ security import ClickShift-signing.p12 -k ~/Library/Keychains/login.keychain-db 
 Click the bicycle icon in the menu bar to open ClickShift. There you can:
 
 - **Change a key:** pick it next to the button. Pick **—** to turn a button off.
-- **Pause key presses:** use the **Enabled** switch.
+- **Pause all buttons:** use the **Enabled** switch.
 - **Restore the bindings below:** use **Reset to defaults**.
 
 Set **Output** to **Network** or **Keyboard**. Key presses go to the app in focus, so keep the app you want to control active.
@@ -149,6 +150,16 @@ This is the default on a new install. ClickShift sends shifts and steering strai
 The buttons in the last row need the Accessibility permission and the trainer app in focus on this Mac. They press keys because MyWhoosh doesn't seem to act on the matching network buttons.
 
 Other apps that list OpenBikeControl network support should work the same way. Only MyWhoosh's setup is described here.
+
+### Updates
+
+ClickShift asks GitHub once a day for the latest release. If there's a newer one, the menu shows a **Download…** button that opens the release page. ClickShift never downloads or installs anything itself. The request contains no information about you or your controller, but GitHub sees your IP address, as with any website.
+
+To update, quit ClickShift, drag the new version onto **Applications** and replace the old one. Then allow it again under *Privacy & Security*, as on first install.
+
+**Updating from 0.1.1 or earlier:** also remove ClickShift from the *Accessibility* list and add it again. Newer versions share one signature, so the permission should carry over after that.
+
+To turn this off, clear **Check for updates daily**. **Check now** still works.
 
 ### Default bindings (MyWhoosh layout)
 
