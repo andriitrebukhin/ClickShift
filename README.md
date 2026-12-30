@@ -5,7 +5,7 @@
 <h1 align="center">ClickShift</h1>
 
 <p align="center">
-  Use a Zwift Click controller as a keyboard on your Mac.<br>
+  Shift gears in MyWhoosh with a Zwift Click, or use it as a keyboard on your Mac.<br>
   A small, native macOS menu-bar app with no extra dependencies.
 </p>
 
@@ -16,20 +16,21 @@
 
 ---
 
-ClickShift connects to a Zwift Click controller over Bluetooth LE and turns its buttons into keyboard key presses. It works with any app that takes keyboard input. The default bindings match **MyWhoosh**, so you can shift gears there right away.
+ClickShift connects to a Zwift Click controller over Bluetooth LE and sends its buttons to your trainer app. **MyWhoosh** can receive shifts and steering directly over your local network. ClickShift can also turn the buttons into key presses, which work with any app that takes keyboard input.
 
 > **Not affiliated with Zwift.** "Zwift" and "Zwift Click" are trademarks of Zwift, Inc. They're used here only to say which hardware this app works with.
 
 ## Features
 
 - **Native and light:** Swift, SwiftUI and CoreBluetooth. Lives in the menu bar.
+- **Two outputs:** [OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol) over your local network for MyWhoosh and other apps that support it (the default), or key presses for the app in focus. Over the network, shifting and steering need no Accessibility permission and work when the trainer app isn't in focus.
 - **Per-button key mapping:** buttons behave like keyboard keys. The key goes down when you press and up when you let go. If you keep holding, it repeats every 350 ms.
 - **Modifiers and hold-to-talk:** add ⌘ ⌥ ⌃ ⇧ fn (left or right side) to any button, for combos like ⇧⌘K, or with no key to hold just the modifier for as long as you hold the button, e.g. push-to-talk.
 - **See which button is which:** the matching row lights up while you press a button.
 - **Reconnects on its own:** if the controller drops, ClickShift reconnects to it as soon as it's back in range.
 - **Battery level** for each controller.
 - **Update notices:** checks GitHub once a day and tells you in the menu when a new version is out.
-- **Private:** no accounts, no telemetry. The update check is the only internet request, and you can turn it off.
+- **Private:** no accounts, no telemetry. The update check is the only internet request, and you can turn it off. The network output stays on your local network.
 
 ## Supported controllers
 
@@ -114,9 +115,10 @@ security import ClickShift-signing.p12 -k ~/Library/Keychains/login.keychain-db 
 ## First run
 
 1. **Bluetooth:** allow access when macOS asks.
-2. **Accessibility:** click **Grant…** in the ClickShift menu. Then turn ClickShift on in
+2. **Local network:** allow access when macOS asks. ClickShift uses it to send shifts and steering to the trainer app (see [Network output](#network-output-openbikecontrol)).
+3. **Accessibility:** needed for Keyboard output, and in Network output for the buttons that press keys. Click **Grant…** in the ClickShift menu. Then turn ClickShift on in
    *System Settings › Privacy & Security › Accessibility*. macOS needs this before an app can send key presses to other apps.
-3. **Wake the controller:** press any button on the Click. ClickShift finds it and connects automatically.
+4. **Wake the controller:** press any button on the Click. ClickShift finds it and connects automatically.
 
 > **If you build ClickShift yourself** without the [signing certificate](#signing-certificate), remove it from the Accessibility list and add it again after every rebuild.
 > An ad-hoc signed app gets a new signature each time you build it, and macOS ties the permission to that signature.
@@ -126,16 +128,36 @@ security import ClickShift-signing.p12 -k ~/Library/Keychains/login.keychain-db 
 Click the bicycle icon in the menu bar to open ClickShift. There you can:
 
 - **Change a key:** pick it next to the button. Pick **—** to turn a button off.
-- **Pause key presses:** use the **Enabled** switch.
+- **Pause all buttons:** use the **Enabled** switch.
 - **Restore the bindings below:** use **Reset to defaults**.
 
-Key presses go to the app in focus, so keep the app you want to control active.
+Set **Output** to **Network** or **Keyboard**. Key presses go to the app in focus, so keep the app you want to control active.
+
+### Network output (OpenBikeControl)
+
+This is the default on a new install. ClickShift sends shifts and steering straight to a trainer app on the same network. The app can run on this Mac or on another device. If you updated from version 0.1.1 or earlier, ClickShift stays on Keyboard until you switch.
+
+1. In the ClickShift menu, check that **Output** is set to **Network**. Allow local network access when macOS asks.
+2. In MyWhoosh, open the device connection screen, choose the controller entry and pick **ClickShift**.
+3. ClickShift shows **Trainer app connected**. Shift with `+` and `−`.
+
+| Button | Sent as |
+|---|---|
+| `+` / `−` | Shift up / Shift down, over the network |
+| D-pad ← → | Steer left / Steer right, over the network. Hold to steer. |
+| D-pad ↑ ↓, A, B, Y, Z | The key you pick, as in Keyboard mode |
+
+The buttons in the last row need the Accessibility permission and the trainer app in focus on this Mac. They press keys because MyWhoosh doesn't seem to act on the matching network buttons.
+
+Other apps that list OpenBikeControl network support should work the same way. Only MyWhoosh's setup is described here.
 
 ### Updates
 
 ClickShift asks GitHub once a day for the latest release. If there's a newer one, the menu shows a **Download…** button that opens the release page. ClickShift never downloads or installs anything itself. The request contains no information about you or your controller, but GitHub sees your IP address, as with any website.
 
-To update, quit ClickShift, drag the new version onto **Applications** and replace the old one. Then allow it again under *Privacy & Security* as on first install, and re-add it under *Accessibility*.
+To update, quit ClickShift, drag the new version onto **Applications** and replace the old one. Then allow it again under *Privacy & Security*, as on first install.
+
+**Updating from 0.1.1 or earlier:** also remove ClickShift from the *Accessibility* list and add it again. Newer versions share one signature, so the permission should carry over after that.
 
 To turn this off, clear **Check for updates daily**. **Check now** still works.
 
@@ -156,7 +178,8 @@ To turn this off, clear **Check for updates daily**. **Check now** still works.
 |---|---|
 | Controller isn't found | Press a button to wake it. Close Zwift, Zwift Companion or any other app that might be connected to it, because a Click accepts only one connection. Update its firmware in Zwift Companion. |
 | The log shows button presses but the app doesn't react | Check the Accessibility permission (see *First run*) and that the app you're controlling is in focus. |
-| Click v2 stops responding after about a minute | Known Click v2 behaviour when it hasn't been paired with Zwift that day. Open the Zwift app, connect the Click there once, then quit Zwift and reconnect with ClickShift. |
+| Click v2 stops responding after about a minute | Known Click v2 behaviour when it hasn't been paired with Zwift that day. Open the Zwift app, connect the Click there once, then quit Zwift and reconnect with ClickShift. If this started after updating past 0.1.1, try the old handshake: run `defaults write io.github.andriitrebukhin.clickshift legacyHandshake -bool true` and restart ClickShift. |
+| Trainer app doesn't list ClickShift in Network mode | Check that both are on the same network and that ClickShift is on in *System Settings › Privacy & Security › Local Network*. |
 | "Bluetooth permission denied" | *System Settings › Privacy & Security › Bluetooth*: turn on ClickShift. |
 
 The latest 100 log lines are saved to `~/Library/Logs/ClickShift.log`, including each disconnect and how long the connection lasted. Please attach this file when you report an issue. It contains button events and connection status only.

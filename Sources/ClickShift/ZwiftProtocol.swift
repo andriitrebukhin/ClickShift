@@ -13,6 +13,9 @@ enum Zwift {
     static let syncTxChar = CBUUID(string: "00000004-19CA-4651-86E5-FA29DCDD09D1") // indications
 
     static let rideOn: [UInt8] = Array("RideOn".utf8)
+    /// GET request (opcode 0x00, field 1 = 0x10) that the Ride-protocol controllers accept as a keepalive.
+    static let keepAlive: [UInt8] = [0x00, 0x08, 0x10]
+    static let keepAliveInterval: TimeInterval = 5
 }
 
 enum ControllerKind: String {
@@ -33,11 +36,20 @@ enum ControllerKind: String {
 
     var service: CBUUID { self == .clickV1 ? Zwift.clickService : Zwift.rideService }
 
-    var handshake: [[UInt8]] {
+    /// Written to the sync characteristic once notifications are on, a short pause apart.
+    /// `legacy` is the sequence ClickShift used up to 0.1.1 (`defaults write … legacyHandshake -bool true`).
+    func handshake(legacy: Bool = false) -> [[UInt8]] {
         switch self {
         case .clickV1: return [Zwift.rideOn]
-        case .clickV2: return [Zwift.rideOn, [0xFF, 0x04, 0x00]]
+        case .clickV2:
+            if legacy { return [Zwift.rideOn, [0xFF, 0x04, 0x00]] }
+            return [Zwift.rideOn + [0x02, 0x03], [0x00, 0x08, 0x00], Zwift.keepAlive]
         }
+    }
+
+    /// Session keepalive, re-sent every `Zwift.keepAliveInterval`. Click v1 needs none.
+    func keepAlive(legacy: Bool = false) -> [UInt8]? {
+        self == .clickV2 && !legacy ? Zwift.keepAlive : nil
     }
 }
 
