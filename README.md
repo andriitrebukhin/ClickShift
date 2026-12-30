@@ -61,7 +61,7 @@ Then follow [First run](#first-run).
 
 ## Requirements
 
-- macOS 13 Ventura or later
+- macOS 13 Ventura or later. The download needs a Mac with Apple silicon (M1 or newer).
 - A Mac with Bluetooth LE
 - To build from source: Xcode **or** just the Command Line Tools (`xcode-select --install`)
 

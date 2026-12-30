@@ -102,7 +102,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
       <span id="download-label">Download for macOS</span>
     </a>
-    <p class="meta"><span id="download-meta">Free and open source · macOS 13 or later</span> · <a href="https://github.com/andriitrebukhin/ClickShift">Source on GitHub</a></p>
+    <p class="meta"><span id="download-meta">Free and open source · macOS 13 or later, Apple silicon</span> · <a href="https://github.com/andriitrebukhin/ClickShift">Source on GitHub</a></p>
   </header>
 
   <section>
@@ -173,7 +173,7 @@
       const version = release.tag_name.replace(/^v/, "");
       const mb = (dmg.size / 1048576).toFixed(1);
       document.getElementById("download-label").textContent = "Download ClickShift " + version;
-      document.getElementById("download-meta").textContent = mb + " MB · macOS 13 or later · free and open source";
+      document.getElementById("download-meta").textContent = mb + " MB · macOS 13 or later, Apple silicon · free and open source";
     })
     .catch(() => {});
 </script>
